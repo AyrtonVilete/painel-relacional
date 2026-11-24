@@ -18,15 +18,18 @@ export function CobrancaDialog({
   ticketNumber,
   onClose,
   onSent,
+  defaultMessage = "",
 }: {
   ticketId: string;
   ticketNumber: number;
   onClose: () => void;
+  // Text already in the message box (still editable), e.g. a request for the date.
+  defaultMessage?: string;
   // The chamado after the cobrança was recorded on it.
   onSent: (ticket: Tables<"tickets">) => void;
 }) {
   const { showToast } = useToast();
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(defaultMessage);
   const [canMentionSupervisor, setCanMentionSupervisor] = useState(false);
   const [mentionSupervisor, setMentionSupervisor] = useState(false);
   const [isSending, setIsSending] = useState(false);

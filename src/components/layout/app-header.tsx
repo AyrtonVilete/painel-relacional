@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  BellRing,
   BookOpen,
   Calendar,
   KanbanSquare,
@@ -32,7 +33,7 @@ export function AppHeader({
   userEmail: string | undefined;
   role: string | null;
   isAdmin: boolean;
-  active: "board" | "dashboard" | "pdvnet" | "agenda" | "docs";
+  active: "board" | "dashboard" | "pdvnet" | "agenda" | "docs" | "cobrancas";
   currentUserId: string;
   membersById: Map<string, string>;
 }) {
@@ -87,6 +88,14 @@ export function AppHeader({
               <Button variant={active === "pdvnet" ? "primary" : "secondary"}>
                 <LineChart className="h-4 w-4" aria-hidden />
                 PDVNET
+              </Button>
+            </Link>
+          )}
+          {organizationId === NEXUS_ORG_ID && (
+            <Link href="/cobrancas">
+              <Button variant={active === "cobrancas" ? "primary" : "secondary"}>
+                <BellRing className="h-4 w-4" aria-hidden />
+                Cobranças
               </Button>
             </Link>
           )}

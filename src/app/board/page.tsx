@@ -3,6 +3,9 @@ import { AppHeader } from "@/components/layout/app-header";
 import { KanbanBoard } from "@/components/board/kanban-board";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { parseBoardFilters } from "@/lib/board/layout-preferences";
+import { NEXUS_ORG_ID } from "@/lib/pdvnet/constants";
+import { isCobrancaDue, isSemData } from "@/lib/cobranca/pending";
+import { SemDataBanner } from "@/components/cobrancas/sem-data-banner";
 
 // This page renders per-user data (membership role, org, tickets) fetched
 // via Supabase REST calls. Next.js's fetch cache can otherwise serve one
@@ -102,6 +105,25 @@ export default async function BoardPage({
 
   const initialFilters = parseBoardFilters(layoutPreferences?.layout_json);
 
+  // Sign-in alert for the Nexus organization: approved chamados still without a
+  // date whose cobrança is due (never cobrado, or past the interval set for its
+  // urgency in /settings/followup). The full list lives in /cobrancas.
+  let semDataCount = 0;
+  if (membership.organization_id === NEXUS_ORG_ID) {
+    const { data: policies } = await supabase
+      .from("followup_policies")
+      .select("urgency, interval_hours")
+      .eq("organization_id", membership.organization_id);
+    const intervalHoursByUrgency = Object.fromEntries(
+      (policies ?? []).map((p) => [p.urgency, p.interval_hours])
+    );
+    const statusFlagsById = new Map((statuses ?? []).map((s) => [s.id, s]));
+    const now = new Date();
+    semDataCount = (tickets ?? []).filter(
+      (t) => isSemData(t, statusFlagsById) && isCobrancaDue(t, intervalHoursByUrgency, now)
+    ).length;
+  }
+
   const canApprove = membership.role === "admin" || membership.role === "approver";
   const isAdmin = membership.role === "admin";
 
@@ -118,6 +140,8 @@ export default async function BoardPage({
         currentUserId={user?.id ?? ""}
         membersById={membersById}
       />
+
+      <SemDataBanner count={semDataCount} />
 
       <div className="mx-auto flex w-full min-w-0 max-w-[100rem] flex-1 overflow-hidden">
         {statusesError || ticketsError ? (

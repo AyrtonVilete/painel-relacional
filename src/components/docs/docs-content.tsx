@@ -26,7 +26,7 @@ export function DocsContent() {
         <div><h4>Quadro</h4><p>Chamados em colunas (status), arraste para mudar de coluna, filtros salvos por usuário, exportação em CSV.</p></div>
         <div><h4>Dashboard</h4><p><code>/dashboard</code> mostra os dados do Quadro. <code>/dashboard/pdvnet</code> e <code>/dashboard/pdvnet/status</code> mostram o espelho do Azure DevOps.</p></div>
         <div><h4>Agenda</h4><p>Reuniões com participantes, ligadas ao fluxo de aprovação dos chamados.</p></div>
-        <div><h4>Cobrança</h4><p>Lembrete recorrente por urgência e o botão &quot;Gerar cobrança&quot;, que envia o chamado ao Discord.</p></div>
+        <div><h4>Cobrança</h4><p>Lembrete recorrente por urgência e o botão &quot;Gerar cobrança&quot;, que envia o chamado ao Discord. A tela <code>/cobrancas</code> lista os chamados aprovados ainda sem data e cobra a data deles, um a um ou vários de uma vez.</p></div>
         <div><h4>Plataforma</h4><p><code>/plataforma</code> é a tela do administrador da plataforma, fora da interface Nexus, que aprova novos acessos.</p></div>
       </div>
       <div className="note warn">
@@ -164,7 +164,7 @@ supabase/maintenance scripts pontuais (limpeza), rodados à mão`}</Code>
           <tr><td className="nw"><code>auth/actions.ts</code></td><td><code>signup</code> (pede acesso, não cria organização), <code>login</code>, <code>logout</code></td></tr>
           <tr><td className="nw"><code>platform/actions.ts</code></td><td><code>approveAccess</code>, <code>rejectAccess</code>, <code>revokeAccess</code>: só administrador da plataforma</td></tr>
           <tr><td className="nw"><code>members/actions.ts</code></td><td><code>inviteMember</code> (aprova o convidado automaticamente), <code>removeMember</code>, <code>updateMemberRole</code></td></tr>
-          <tr><td className="nw"><code>discord/actions.ts</code></td><td><code>getCobrancaOptions</code>, <code>sendCobrancaToDiscord</code></td></tr>
+          <tr><td className="nw"><code>discord/actions.ts</code></td><td><code>getCobrancaOptions</code>, <code>sendCobrancaToDiscord</code> (individual), <code>sendCobrancaGeralToDiscord</code> (vários chamados numa mensagem, só os que estão sem data)</td></tr>
           <tr><td className="nw"><code>statuses/actions.ts</code></td><td><code>createStatus</code>, <code>renameStatus</code>, <code>deleteStatus</code>, <code>moveStatus</code>, <code>updateStatusTerminal</code>, <code>updateStatusDenied</code>, <code>updateStatusApproved</code>, <code>updateStatusAwaitingApproval</code></td></tr>
           <tr><td className="nw"><code>meetings/actions.ts</code></td><td><code>createMeeting</code>, <code>updateMeeting</code>, <code>deleteMeeting</code></td></tr>
           <tr><td className="nw"><code>followup/actions.ts</code></td><td><code>upsertFollowupPolicy</code> (intervalo de cobrança por urgência)</td></tr>
@@ -268,6 +268,7 @@ supabase/maintenance scripts pontuais (limpeza), rodados à mão`}</Code>
         <li>Intervalo por urgência em <code>followup_policies</code>, ajustável em <code>/settings/followup</code>. Padrões: crítica 72 h, alta 336 h, média 504 h, baixa 720 h.</li>
         <li>A cobrança só existe para chamado <strong>atrasado</strong>: Prazo vencido se aguarda aprovação, senão Execução prevista vencida. A data devida é a maior entre o dia em que atrasou e a última cobrança mais o intervalo (<code>src/lib/followup/due.ts</code>).</li>
         <li>&quot;Gerar cobrança&quot; envia ao Discord e registra a cobrança no chamado. O botão &quot;Marquei a cobrança&quot; só aparece em organizações sem Discord.</li>
+        <li><strong>Chamado sem data</strong>: só chamado aprovado pode ter data, então só os aprovados, em aberto e sem Execução prevista entram em <code>/cobrancas</code> (<code>src/lib/cobranca/pending.ts</code>). A tela só cobra, nunca define prazo. O aviso ao entrar no Quadro conta os que também estão com a cobrança devida (nunca cobrados, ou fora do intervalo da urgência) e pode ser adiado por 24 horas.</li>
       </ul>
       <h3>Conclusão</h3>
       <p>Chamado em coluna terminal para de contar data e mostra &quot;Concluído em&quot;. Pode ser concluído à mão ou pelo sync quando o DevOps marca <code>Done</code>.</p>

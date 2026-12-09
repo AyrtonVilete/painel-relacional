@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { AppHeader } from "@/components/layout/app-header";
 import { KanbanBoard } from "@/components/board/kanban-board";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
@@ -22,9 +23,7 @@ export default async function BoardPage({
   const initialCommentId = searchParams.comment;
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const membership = await getCurrentMembership();
 
@@ -32,26 +31,67 @@ export default async function BoardPage({
     return null;
   }
 
-  const { data: board } = await supabase
-    .from("boards")
-    .select("id, name")
-    .eq("organization_id", membership.organization_id)
-    .limit(1)
-    .maybeSingle();
+  const organizationId = membership.organization_id;
+  const isNexus = organizationId === NEXUS_ORG_ID;
+
+  // Two rounds instead of five one after the other. Everything that only
+  // needs the organization id goes out together first; what needs the board
+  // id (or the member ids) comes right after. Each round trip to Supabase has
+  // a real cost, so fewer rounds is the cheapest speed-up there is.
+  const [
+    { data: board },
+    { data: clients },
+    { data: ticketTypes },
+    { data: developers },
+    // Scoped by organization_id first (rather than fetching every profile
+    // RLS happens to let this user see) so the query's own filter — not
+    // just RLS — expresses "this org's members".
+    { data: orgMemberships },
+    followupPolicies,
+  ] = await Promise.all([
+    supabase
+      .from("boards")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("clients")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase
+      .from("ticket_types")
+      .select("*")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase
+      .from("developers")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase.from("memberships").select("user_id").eq("organization_id", organizationId),
+    // Only the Nexus organization uses the sign-in alert that reads these.
+    isNexus
+      ? supabase
+          .from("followup_policies")
+          .select("urgency, interval_hours")
+          .eq("organization_id", organizationId)
+      : Promise.resolve(null),
+  ]);
 
   if (!board) {
     return null;
   }
 
+  const orgMemberUserIds = (orgMemberships ?? []).map((m) => m.user_id);
+
   const [
     { data: statuses, error: statusesError },
     { data: tickets, error: ticketsError },
-    { data: clients },
-    { data: ticketTypes },
     { data: sprints },
-    { data: orgMemberships },
-    { data: developers },
     { data: layoutPreferences },
+    { data: members },
   ] = await Promise.all([
     supabase
       .from("statuses")
@@ -59,45 +99,17 @@ export default async function BoardPage({
       .eq("board_id", board.id)
       .order("order", { ascending: true }),
     supabase.from("tickets").select("*").eq("board_id", board.id),
-    supabase
-      .from("clients")
-      .select("*")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
-    supabase
-      .from("ticket_types")
-      .select("*")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
     supabase.from("sprints").select("*").eq("board_id", board.id).order("start_date"),
-    // Scoped by organization_id first (rather than fetching every profile
-    // RLS happens to let this user see) so the query's own filter — not
-    // just RLS — expresses "this org's members".
-    supabase
-      .from("memberships")
-      .select("user_id")
-      .eq("organization_id", membership.organization_id),
-    supabase
-      .from("developers")
-      .select("id, name")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
     supabase
       .from("layout_preferences")
       .select("layout_json")
       .eq("board_id", board.id)
       .eq("user_id", user?.id ?? "")
       .maybeSingle(),
-  ]);
-
-  const orgMemberUserIds = (orgMemberships ?? []).map((m) => m.user_id);
-  const { data: members } =
     orgMemberUserIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", orgMemberUserIds)
-      : { data: [] };
+      ? supabase.from("profiles").select("id, full_name").in("id", orgMemberUserIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
+  ]);
 
   const membersById = new Map(
     (members ?? []).map((m) => [m.id, m.full_name ?? "Sem nome"])
@@ -109,13 +121,9 @@ export default async function BoardPage({
   // date whose cobrança is due (never cobrado, or past the interval set for its
   // urgency in /settings/followup). The full list lives in /cobrancas.
   let semDataCount = 0;
-  if (membership.organization_id === NEXUS_ORG_ID) {
-    const { data: policies } = await supabase
-      .from("followup_policies")
-      .select("urgency, interval_hours")
-      .eq("organization_id", membership.organization_id);
+  if (isNexus) {
     const intervalHoursByUrgency = Object.fromEntries(
-      (policies ?? []).map((p) => [p.urgency, p.interval_hours])
+      (followupPolicies?.data ?? []).map((p) => [p.urgency, p.interval_hours])
     );
     const statusFlagsById = new Map((statuses ?? []).map((s) => [s.id, s]));
     const now = new Date();

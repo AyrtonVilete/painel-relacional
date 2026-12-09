@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { AppHeader } from "@/components/layout/app-header";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
@@ -11,9 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const membership = await getCurrentMembership();
 
@@ -21,25 +20,55 @@ export default async function DashboardPage() {
     return null;
   }
 
-  const { data: board } = await supabase
-    .from("boards")
-    .select("id, name")
-    .eq("organization_id", membership.organization_id)
-    .limit(1)
-    .maybeSingle();
+  const organizationId = membership.organization_id;
+
+  // Same idea as /board: what only needs the organization id goes out in one
+  // round, what needs the board id (or the member ids) in the next, instead of
+  // one query after another.
+  const [
+    { data: board },
+    { data: developers },
+    { data: clients },
+    { data: ticketTypes },
+    // Scoped by organization_id first, same reasoning as /board: express
+    // "this org's members" via the query's own filter, not just RLS.
+    { data: orgMemberships },
+  ] = await Promise.all([
+    supabase
+      .from("boards")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("developers")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase
+      .from("clients")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase
+      .from("ticket_types")
+      .select("id, name")
+      .eq("organization_id", organizationId)
+      .order("name"),
+    supabase.from("memberships").select("user_id").eq("organization_id", organizationId),
+  ]);
 
   if (!board) {
     return null;
   }
 
+  const orgMemberUserIds = (orgMemberships ?? []).map((m) => m.user_id);
+
   const [
     { data: statuses },
     { data: tickets },
     { data: sprints },
-    { data: developers },
-    { data: clients },
-    { data: ticketTypes },
-    { data: orgMemberships },
+    { data: memberProfiles },
   ] = await Promise.all([
     supabase
       .from("statuses")
@@ -57,40 +86,13 @@ export default async function DashboardPage() {
       .select("id, name")
       .eq("board_id", board.id)
       .order("start_date", { ascending: true }),
-    supabase
-      .from("developers")
-      .select("id, name")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
-    supabase
-      .from("clients")
-      .select("id, name")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
-    supabase
-      .from("ticket_types")
-      .select("id, name")
-      .eq("organization_id", membership.organization_id)
-      .order("name"),
-    // Scoped by organization_id first, same reasoning as /board: express
-    // "this org's members" via the query's own filter, not just RLS.
-    supabase
-      .from("memberships")
-      .select("user_id")
-      .eq("organization_id", membership.organization_id),
+    orgMemberUserIds.length > 0
+      ? supabase.from("profiles").select("id, full_name").in("id", orgMemberUserIds)
+      : Promise.resolve({ data: [] as { id: string; full_name: string | null }[] }),
   ]);
 
   const safeTickets = tickets ?? [];
   const safeStatuses = statuses ?? [];
-
-  const orgMemberUserIds = (orgMemberships ?? []).map((m) => m.user_id);
-  const { data: memberProfiles } =
-    orgMemberUserIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, full_name")
-          .in("id", orgMemberUserIds)
-      : { data: [] };
 
   const members = (memberProfiles ?? []).map((p) => ({
     id: p.id,

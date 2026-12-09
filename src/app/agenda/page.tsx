@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { AppHeader } from "@/components/layout/app-header";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { AgendaCalendar } from "@/components/agenda/agenda-calendar";
@@ -11,9 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function AgendaPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const membership = await getCurrentMembership();
 

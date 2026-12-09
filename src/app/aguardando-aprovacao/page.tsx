@@ -3,17 +3,14 @@ import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { logout } from "@/lib/auth/actions";
 import { isAccessApproved } from "@/lib/auth/access";
 
 export const dynamic = "force-dynamic";
 
 export default async function AguardandoAprovacaoPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   if (!user) redirect("/login");
   // Approved in the meantime: hand over to the single router for signed-in

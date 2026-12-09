@@ -1,13 +1,16 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 
-export async function getCurrentMembership() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+// Memoized per request (React `cache()`): the settings layout and the page
+// under it both ask for the membership, and every page used to repeat the
+// user lookup too. Scoped to a single request, so it cannot leak between users.
+export const getCurrentMembership = cache(async () => {
+  const user = await getUser();
 
   if (!user) return null;
+
+  const supabase = await createClient();
 
   // RLS on `memberships` allows seeing every member row in any org you
   // belong to (needed for the members-list feature), not just your own —
@@ -22,4 +25,4 @@ export async function getCurrentMembership() {
     .maybeSingle();
 
   return data;
-}
+});

@@ -7,14 +7,17 @@ import { THEME_COOKIE_KEY, THEME_INIT_SCRIPT } from "@/lib/theme/script";
 import { ToastProvider } from "@/components/ui/toast";
 
 const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
+  src: "./fonts/GeistVF.woff2",
   variable: "--font-geist-sans",
   weight: "100 900",
 });
 const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
+  src: "./fonts/GeistMonoVF.woff2",
   variable: "--font-geist-mono",
   weight: "100 900",
+  // Only the /docs page uses the monospace font, so it must not be preloaded
+  // (and downloaded) on every other page; the browser fetches it on demand.
+  preload: false,
 });
 
 export const metadata: Metadata = {

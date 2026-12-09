@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LogOut, ShieldCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logout } from "@/lib/auth/actions";
 import { isAccessApproved, isPlatformAdmin } from "@/lib/auth/access";
@@ -48,10 +48,7 @@ async function listAllUsers() {
 }
 
 export default async function PlataformaPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   // A 404, not a "forbidden": nobody else needs to learn this page exists.
   if (!user || !isPlatformAdmin(user)) notFound();

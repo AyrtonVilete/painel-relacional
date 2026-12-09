@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { AppHeader } from "@/components/layout/app-header";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { NEXUS_ORG_ID } from "@/lib/pdvnet/constants";
@@ -17,9 +18,7 @@ type StatusLite = { id: string; name: string; is_terminal: boolean; is_denied: b
 export default async function CobrancasPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const membership = await getCurrentMembership();
 

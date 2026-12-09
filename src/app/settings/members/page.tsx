@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth/get-user";
 import { removeMember } from "@/lib/members/actions";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { InviteMemberForm } from "@/components/settings/invite-member-form";
@@ -12,9 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function MembersPage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getUser();
 
   const currentMembership = await getCurrentMembership();
 

@@ -5,7 +5,7 @@ import { getUser } from "@/lib/auth/get-user";
 import { AppHeader } from "@/components/layout/app-header";
 import { getCurrentMembership } from "@/lib/org/get-current-membership";
 import { NEXUS_ORG_ID } from "@/lib/pdvnet/constants";
-import { PdvnetCharts } from "@/components/dashboard/pdvnet-charts";
+import { PdvnetCharts } from "@/components/dashboard/pdvnet-charts-lazy";
 
 // Per-user data, same caching caveat as /board and /dashboard.
 export const dynamic = "force-dynamic";

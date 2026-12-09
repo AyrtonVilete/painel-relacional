@@ -4,13 +4,20 @@ import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { clsx } from "clsx";
 import { FilterChip } from "@/components/board/filter-chip";
-import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
+import dynamic from "next/dynamic";
+import { ChartsPlaceholder } from "@/components/dashboard/charts-placeholder";
 import { URGENCY_LABELS } from "@/components/board/urgency-badge";
 import {
   computeDashboardStats,
   URGENCY_ORDER,
   type DashboardTicket,
 } from "@/lib/dashboard/compute-stats";
+
+// recharts is large; load the charts on demand instead of with the page.
+const DashboardCharts = dynamic(
+  () => import("@/components/dashboard/dashboard-charts").then((m) => m.DashboardCharts),
+  { ssr: false, loading: () => <ChartsPlaceholder /> }
+);
 
 type StatusLite = {
   id: string;

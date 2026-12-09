@@ -10,7 +10,15 @@ import {
   type FormEvent,
 } from "react";
 import { clsx } from "clsx";
-import { CheckCircle2, Paperclip, Send, Trash2, XCircle, BellRing } from "lucide-react";
+import {
+  CheckCircle2,
+  Paperclip,
+  Send,
+  Trash2,
+  XCircle,
+  BellRing,
+  ExternalLink,
+} from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +36,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatApprovedAt } from "@/lib/tickets/approval-date";
 import { CobrancaDialog } from "@/components/board/cobranca-dialog";
-import { NEXUS_ORG_ID } from "@/lib/pdvnet/constants";
+import { NEXUS_ORG_ID, PDVNET_TICKET_URL } from "@/lib/pdvnet/constants";
 import { parseTicketFormFields } from "@/lib/tickets/parse-ticket-form";
 import type { Tables } from "@/types/database.types";
 
@@ -740,6 +748,19 @@ export function TicketDetailDialog({
             />
           </div>
         </div>
+
+        {/* The ticket number is a PDVNET chamado number only for Nexus. */}
+        {ticket.organization_id === NEXUS_ORG_ID && (
+          <a
+            href={`${PDVNET_TICKET_URL}/${ticket.ticket_number}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="-mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+          >
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            Ir até o chamado
+          </a>
+        )}
 
         <div>
           <Label htmlFor="description">Descrição</Label>

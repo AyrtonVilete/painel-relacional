@@ -18,3 +18,6 @@ export const PDVNET_CUSTOMER_TAGS = [
 // States that count as "resolved" across every work item type observed in
 // PDVNET (Bug/Feature/Epic all use this same vocabulary).
 export const PDVNET_CLOSED_STATES = ["Done", "Removed", "Closed", "Not Approved"];
+
+/** Base URL of a chamado in the PDVNET system; append "/<ticket number>". */
+export const PDVNET_TICKET_URL = "https://app.pdvnet.com.br/app/Chamado";
